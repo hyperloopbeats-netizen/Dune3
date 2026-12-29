@@ -1,0 +1,6 @@
+{
+  "name": "AIM DUNE",
+  "description": "Full-scale 3D off-road dune buggy simulator with eroded multi-biome terrain, real traction physics, dynamic weather, first/third-person views, and 30 live particle daemons.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

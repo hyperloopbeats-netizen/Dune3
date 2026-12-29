@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Oxanium", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    background: #0d1216;
+    color: #e8f3ea;
+    font-family: var(--font-sans);
+    touch-action: none;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-stroke {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.45);
+}
+
+@layer components {
+  /* Military-industrial riveted olive-slate steel frame matching tactical UI sheet */
+  .tac-panel {
+    position: relative;
+    background-color: #3a423b;
+    background-image:
+      radial-gradient(circle at 7px 7px, #6c776b 0 1.4px, #1a201b 1.8px, transparent 2.5px),
+      radial-gradient(circle at calc(100% - 7px) 7px, #6c776b 0 1.4px, #1a201b 1.8px, transparent 2.5px),
+      radial-gradient(circle at 7px calc(100% - 7px), #6c776b 0 1.4px, #1a201b 1.8px, transparent 2.5px),
+      radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #6c776b 0 1.4px, #1a201b 1.8px, transparent 2.5px),
+      linear-gradient(180deg, #4b554c 0%, #373f38 45%, #2b322c 100%);
+    border: 1.5px solid #161b17;
+    box-shadow:
+      inset 0 1px 0 rgba(210, 228, 206, 0.28),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+      inset 1px 0 0 rgba(210, 228, 206, 0.14),
+      inset -1px 0 0 rgba(0, 0, 0, 0.42),
+      0 8px 22px rgba(0, 0, 0, 0.58);
+    border-radius: 7px;
+  }
+
+  /* Inner recessed phosphor CRT green-slate display interior */
+  .tac-screen {
+    background-color: #0e1c18;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgba(90, 235, 168, 0.035) 0px,
+        rgba(90, 235, 168, 0.035) 1px,
+        transparent 1px,
+        transparent 3px
+      ),
+      radial-gradient(ellipse at 50% 0%, rgba(72, 180, 134, 0.14) 0%, rgba(10, 22, 18, 0.92) 78%);
+    border: 1px solid rgba(106, 232, 174, 0.28);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.68),
+      0 1px 0 rgba(200, 225, 205, 0.14);
+    border-radius: 4px;
+  }
+
+  /* Riveted beveled metallic tactical button base */
+  .tac-btn {
+    position: relative;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(220, 232, 218, 0.52) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(220, 232, 218, 0.52) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(220, 232, 218, 0.44) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(220, 232, 218, 0.44) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px);
+    border: 1.5px solid #151916;
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 0 rgba(235, 245, 232, 0.28),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.48),
+      0 4px 12px rgba(0, 0, 0, 0.46);
+    transition: filter 120ms ease, transform 80ms ease;
+  }
+
+  .tac-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  .tac-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    filter: brightness(0.95);
+  }
+
+  .tac-btn-olive {
+    background-color: #3e473f;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(220, 232, 218, 0.55) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(220, 232, 218, 0.55) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(220, 232, 218, 0.45) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(220, 232, 218, 0.45) 0 1px, rgba(16, 20, 16, 0.9) 1.5px, transparent 2px),
+      linear-gradient(180deg, #4f5950 0%, #374038 100%);
+    color: #edf4ec;
+  }
+
+  .tac-btn-auto-on {
+    background-color: #2f5b43;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(210, 255, 224, 0.6) 0 1px, rgba(12, 24, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(210, 255, 224, 0.6) 0 1px, rgba(12, 24, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(210, 255, 224, 0.48) 0 1px, rgba(12, 24, 16, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(210, 255, 224, 0.48) 0 1px, rgba(12, 24, 16, 0.9) 1.5px, transparent 2px),
+      linear-gradient(180deg, #3c7856 0%, #234935 100%);
+    border-color: #163022;
+    color: #d8ffe6;
+  }
+
+  .tac-btn-blue {
+    background-color: #2f4659;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(210, 234, 255, 0.56) 0 1px, rgba(12, 20, 28, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(210, 234, 255, 0.56) 0 1px, rgba(12, 20, 28, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(210, 234, 255, 0.45) 0 1px, rgba(12, 20, 28, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(210, 234, 255, 0.45) 0 1px, rgba(12, 20, 28, 0.9) 1.5px, transparent 2px),
+      linear-gradient(180deg, #415f76 0%, #263949 100%);
+    border-color: #16222c;
+    color: #e4f2ff;
+  }
+
+  .tac-btn-red {
+    background-color: #6b342b;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(255, 214, 204, 0.56) 0 1px, rgba(28, 12, 10, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(255, 214, 204, 0.56) 0 1px, rgba(28, 12, 10, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(255, 214, 204, 0.45) 0 1px, rgba(28, 12, 10, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(255, 214, 204, 0.45) 0 1px, rgba(28, 12, 10, 0.9) 1.5px, transparent 2px),
+      linear-gradient(180deg, #8c4438 0%, #572820 100%);
+    border-color: #2b1410;
+    color: #ffe8e2;
+  }
+
+  .tac-btn-amber {
+    background-color: #705522;
+    background-image:
+      radial-gradient(circle at 5px 5px, rgba(255, 238, 190, 0.58) 0 1px, rgba(28, 20, 8, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) 5px, rgba(255, 238, 190, 0.58) 0 1px, rgba(28, 20, 8, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at 5px calc(100% - 5px), rgba(255, 238, 190, 0.46) 0 1px, rgba(28, 20, 8, 0.9) 1.5px, transparent 2px),
+      radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), rgba(255, 238, 190, 0.46) 0 1px, rgba(28, 20, 8, 0.9) 1.5px, transparent 2px),
+      linear-gradient(180deg, #98732e 0%, #5a4319 100%);
+    border-color: #2c200b;
+    color: #fff3cf;
+  }
+
+  .tac-btn-gas {
+    background-color: #2e6646;
+    background-image:
+      repeating-linear-gradient(-45deg, rgba(170, 255, 204, 0.14) 0 4px, transparent 4px 9px),
+      linear-gradient(180deg, #428f61 0%, #245439 100%);
+    border-color: #132c1e;
+    color: #ecfff2;
+  }
+
+  /* Hazard warning stripes matching tactical feed & steering slider housing */
+  .tac-hazard {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #d49b28 0px,
+      #d49b28 5px,
+      #1c1a15 5px,
+      #1c1a15 10px
+    );
+  }
+
+  .tac-hazard-red {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #d96236 0px,
+      #d96236 5px,
+      #241410 5px,
+      #241410 10px
+    );
+  }
+
+  /* Custom riveted metallic volume sliders for System Config / Pause */
+  input[type="range"].tac-range,
+  input[type="range"].dune-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 7px;
+    border-radius: 3px;
+    background: #171d18;
+    border: 1px solid rgba(130, 152, 132, 0.35);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.75);
+    outline: none;
+  }
+
+  input[type="range"].tac-range::-webkit-slider-thumb,
+  input[type="range"].dune-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 20px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #879488 0%, #4b544c 100%);
+    border: 1.5px solid #161a17;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+  }
+
+  input[type="range"].tac-range::-moz-range-thumb,
+  input[type="range"].dune-range::-moz-range-thumb {
+    width: 12px;
+    height: 20px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #879488 0%, #4b544c 100%);
+    border: 1.5px solid #161a17;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.6);
+    cursor: pointer;
+  }
+
+  .tac-radar-sweep {
+    animation: tacRadarSweep 3.8s linear infinite;
+  }
+}
+
+@keyframes tacRadarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

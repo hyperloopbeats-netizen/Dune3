@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>DUNE BUGGY 3D — Full-Scale Physics & Suspension</title>
+<style>
+  :root {
+    --glass: rgba(10, 12, 16, 0.58);
+    --border: rgba(255, 255, 255, 0.14);
+    --neon: #00ff7f;
+    --orange: #ff6b1a;
+    --cyan: #00e5ff;
+    --danger: #ff3355;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #08090c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff; touch-action: none;
+  }
+  #canvas-container { width: 100%; height: 100%; position: fixed; inset: 0; }
+
+  /* HUD Glass Panels */
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45);
+  }
+
+  #hud-top {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10; gap: 10px;
+  }
+  .hud-stats { padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
+  .stat-block { display: flex; flex-direction: column; }
+  .stat-label { font-size: 9px; letter-spacing: 1.2px; color: rgba(255,255,255,0.55); text-transform: uppercase; }
+  .stat-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--neon); line-height: 1.1; }
+  .stat-val.orange { color: var(--orange); }
+  .stat-val.cyan { color: var(--cyan); }
+
+  .hud-buttons { display: flex; gap: 8px; pointer-events: auto; }
+  .btn {
+    padding: 9px 13px; border-radius: 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.6px; text-transform: uppercase; color: #fff;
+    background: rgba(16, 20, 26, 0.72); border: 1px solid var(--border);
+    cursor: pointer; backdrop-filter: blur(10px); transition: 0.15s;
+  }
+  .btn:hover, .btn.active { border-color: var(--neon); color: var(--neon); box-shadow: 0 0 12px rgba(0,255,127,0.28); }
+
+  /* Suspension Telemetry Box */
+  #susp-panel {
+    position: fixed; left: 12px; bottom: 140px; padding: 10px 12px;
+    width: 148px; z-index: 10; pointer-events: none;
+  }
+  .susp-title { font-size: 9px; letter-spacing: 1.2px; color: rgba(255,255,255,0.55); margin-bottom: 8px; text-transform: uppercase; }
+  .susp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .susp-item { display: flex; flex-direction: column; gap: 3px; }
+  .susp-lbl { font-size: 9px; color: rgba(255,255,255,0.7); display: flex; justify-content: space-between; }
+  .bar-bg { height: 6px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 50%; background: var(--neon); border-radius: 4px; transition: width 0.04s linear, background 0.08s; }
+
+  /* Speed / RPM bottom center */
+  #dash-bottom {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    padding: 10px 18px; display: flex; align-items: center; gap: 16px;
+    z-index: 10; pointer-events: none; min-width: 220px;
+  }
+  .gear-box {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: rgba(0,255,127,0.12); border: 1px solid var(--neon);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 900; color: var(--neon);
+  }
+  .rpm-wrap { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .rpm-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .speed-big { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 10px; color: rgba(255,255,255,0.6); margin-left: 3px; }
+  .rpm-bar { height: 7px; width: 100%; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+  #rpm-fill { height: 100%; width: 20%; background: linear-gradient(90deg, var(--neon), var(--orange), var(--danger)); }
+
+  /* Mobile Touch Controls */
+  #touch-left {
+    position: fixed; bottom: 16px; left: 14px; display: flex; gap: 10px; z-index: 12;
+  }
+  #touch-right {
+    position: fixed; bottom: 16px; right: 14px; display: flex; gap: 10px; z-index: 12;
+  }
+  .t-btn {
+    width: 62px; height: 62px; border-radius: 16px;
+    background: rgba(14, 18, 24, 0.62); border: 1px solid rgba(255,255,255,0.22);
+    color: #fff; font-size: 22px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(8px); cursor: pointer;
+  }
+  .t-btn.gas { border-color: rgba(0,255,127,0.55); color: var(--neon); height: 72px; }
+  .t-btn.brake { border-color: rgba(255,51,85,0.55); color: var(--danger); }
+  .t-btn:active, .t-btn.pressed { background: rgba(0,255,127,0.24); transform: scale(0.95); }
+  .t-btn.brake:active, .t-btn.brake.pressed { background: rgba(255,51,85,0.28); }
+
+  /* Start Overlay */
+  #start-overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: radial-gradient(circle at center, rgba(10,12,18,0.65), rgba(4,5,8,0.92));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; backdrop-filter: blur(6px);
+  }
+  #start-overlay h1 { font-size: 32px; letter-spacing: 2px; font-weight: 900; margin-bottom: 6px; }
+  #start-overlay h1 span { color: var(--orange); }
+  #start-overlay p { font-size: 13px; color: rgba(255,255,255,0.7); max-width: 440px; margin-bottom: 18px; line-height: 1.5; }
+  .spec-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 460px; margin-bottom: 22px; }
+  .spec-tag { font-size: 10px; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: var(--cyan); }
+  #play-btn {
+    padding: 14px 36px; font-size: 15px; font-weight: 900; letter-spacing: 1.5px;
+    border: none; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(135deg, var(--neon), #00b85c); color: #05140c;
+    box-shadow: 0 0 24px rgba(0,255,127,0.45);
+  }
+
+  @media (max-width: 640px) {
+    #susp-panel { display: none; }
+    #dash-bottom { bottom: 98px; padding: 7px 12px; min-width: 170px; }
+    .speed-big { font-size: 18px; }
+    .t-btn { width: 54px; height: 54px; font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="hud-top">
+  <div class="glass hud-stats">
+    <div class="stat-block">
+      <span class="stat-label">Gates</span>
+      <span class="stat-val orange" id="gate-val">0</span>
+    </div>
+    <div class="stat-block">
+      <span class="stat-label">Time</span>
+      <span class="stat-val cyan" id="time-val">00:00</span>
+    </div>
+    <div class="stat-block">
+      <span class="stat-label">Air</span>
+      <span class="stat-val" id="air-val">0.0m</span>
+    </div>
+  </div>
+  <div class="hud-buttons">
+    <button class="btn" id="cam-btn">Cam: Chase</button>
+    <button class="btn" id="audio-btn">Audio: Off</button>
+    <button class="btn" id="reset-btn">Reset</button>
+  </div>
+</div>
+
+<div id="susp-panel" class="glass">
+  <div class="susp-title">Suspension Travel</div>
+  <div class="susp-grid">
+    <div class="susp-item">
+      <div class="susp-lbl"><span>FL</span><span id="fl-txt">0%</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="fl-bar"></div></div>
+    </div>
+    <div class="susp-item">
+      <div class="susp-lbl"><span>FR</span><span id="fr-txt">0%</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="fr-bar"></div></div>
+    </div>
+    <div class="susp-item">
+      <div class="susp-lbl"><span>RL</span><span id="rl-txt">0%</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="rl-bar"></div></div>
+    </div>
+    <div class="susp-item">
+      <div class="susp-lbl"><span>RR</span><span id="rr-txt">0%</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="rr-bar"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="dash-bottom" class="glass">
+  <div class="gear-box" id="gear-val">1</div>
+  <div class="rpm-wrap">
+    <div class="rpm-row">
+      <div><span class="speed-big" id="speed-val">0</span><span class="unit">KM/H</span></div>
+      <span class="stat-label" id="rpm-txt">1100 RPM</span>
+    </div>
+    <div class="rpm-bar"><div id="rpm-fill"></div></div>
+  </div>
+</div>
+
+<div id="touch-left">
+  <div class="t-btn" id="btn-left">◀</div>
+  <div class="t-btn" id="btn-right">▶</div>
+</div>
+<div id="touch-right">
+  <div class="t-btn brake" id="btn-brake">■</div>
+  <div class="t-btn gas" id="btn-gas">▲</div>
+</div>
+
+<div id="start-overlay">
+  <h1>DUNE BUGGY <span>3D</span></h1>
+  <p>Full-scale off-road simulator built with a tubular sand rail chassis, air-cooled flat-4 rear engine, live 4-wheel spring-damper suspension, articulating trailing arms, and endless desert dunes.</p>
+  <div class="spec-tags">
+    <span class="spec-tag">DOM Roll Cage</span>
+    <span class="spec-tag">Flat-4 Twin Carb</span>
+    <span class="spec-tag">4-Speed Transaxle</span>
+    <span class="spec-tag">Long-Travel Coil-Overs</span>
+    <span class="spec-tag">Rear Paddle Tires</span>
+    <span class="spec-tag">LED Roof Bar</span>
+  </div>
+  <button id="play-btn">START ENGINE</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ==========================================
+// 1. TERRAIN MATH (Single Source of Truth)
+// ==========================================
+function getTerrainHeight(x, z) {
+  const dune1 = Math.sin(x * 0.022) * Math.cos(z * 0.018) * 11.5;
+  const dune2 = Math.sin(x * 0.05 + z * 0.04) * 3.8;
+  const dune3 = Math.cos(x * 0.011 - z * 0.014) * 14.0;
+  const ridge = Math.pow(Math.abs(Math.sin(x * 0.018 + z * 0.012)), 1.4) * 4.5;
+  const ripple = Math.sin(x * 0.25) * 0.12 + Math.cos(z * 0.22) * 0.12;
+  // Smooth bowl near spawn so player starts flat
+  const dist = Math.hypot(x, z);
+  const spawnFlatten = Math.min(1, Math.max(0, (dist - 12) / 30));
+  return (dune1 + dune2 + dune3 + ridge + ripple) * spawnFlatten;
+}
+
+function getTerrainNormal(x, z, out = new THREE.Vector3()) {
+  const eps = 0.6;
+  const hL = getTerrainHeight(x - eps, z);
+  const hR = getTerrainHeight(x + eps, z);
+  const hD = getTerrainHeight(x, z - eps);
+  const hU = getTerrainHeight(x, z + eps);
+  return out.set(hL - hR, 2 * eps, hD - hU).normalize();
+}
+
+// ==========================================
+// 2. SCENE, RENDERER & LIGHTING
+// ==========================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1524);
+scene.fog = new THREE.FogExp2(0xd99b66, 0.0042);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.15, 650);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+container.appendChild(renderer.domElement);
+
+// Sky Dome Gradient
+const skyGeo = new THREE.SphereGeometry(520, 32, 20);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    topColor: { value: new THREE.Color(0x1d3557) },
+    midColor: { value: new THREE.Color(0xe07a5f) },
+    botColor: { value: new THREE.Color(0xf4c089) }
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor; uniform vec3 midColor; uniform vec3 botColor;
+    varying vec3 vWorldPos;
+    void main() {
+      float h = normalize(vWorldPos).y;
+      vec3 col = mix(botColor, midColor, smoothstep(-0.08, 0.18, h));
+      col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// Sun Disc
+const sunLight = new THREE.DirectionalLight(0xffe0b2, 2.4);
+sunLight.position.set(80, 75, -60);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 260;
+const d = 55;
+sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const hemiLight = new THREE.HemisphereLight(0xffdcb0, 0x5c3c24, 0.9);
+scene.add(hemiLight);
+
+// ==========================================
+// 3. PROCEDURAL SAND DUNE MESH
+// ==========================================
+const TERRAIN_SIZE = 420;
+const TERRAIN_SEG = 150;
+const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_SEG);
+terrainGeo.rotateX(-Math.PI / 2);
+
+const tPos = terrainGeo.attributes.position;
+const tColors = [];
+const cSandLow = new THREE.Color(0xc28a53);
+const cSandHigh = new THREE.Color(0xe6b87d);
+const cSandCrest = new THREE.Color(0xf2cfa0);
+const tmpCol = new THREE.Color();
+
+for (let i = 0; i < tPos.count; i++) {
+  const x = tPos.getX(i);
+  const z = tPos.getZ(i);
+  const y = getTerrainHeight(x, z);
+  tPos.setY(i, y);
+  const hNorm = Math.min(1, Math.max(0, (y + 18) / 36));
+  tmpCol.copy(cSandLow).lerp(cSandHigh, hNorm);
+  if (hNorm > 0.72) tmpCol.lerp(cSandCrest, (hNorm - 0.72) * 3.0);
+  tColors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+}
+terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(tColors, 3));
+terrainGeo.computeVertexNormals();
+
+const terrainMat = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.92,
+  metalness: 0.04,
+  flatShading: false
+});
+const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+terrainMesh.receiveShadow = true;
+scene.add(terrainMesh);
+
+// Rocks / Desert Props
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e4f3a, roughness: 0.95 });
+for (let i = 0; i < 42; i++) {
+  const rx = (Math.random() - 0.5) * 340;
+  const rz = (Math.random() - 0.5) * 340;
+  if (Math.hypot(rx, rz) < 28) continue;
+  const rSize = 1.2 + Math.random() * 2.8;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rSize, 1), rockMat);
+  rock.position.set(rx, getTerrainHeight(rx, rz) + rSize * 0.25, rz);
+  rock.scale.set(1.2, 0.7, 1.0);
+  rock.rotation.set(Math.random(), Math.random(), Math.random());
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  scene.add(rock);
+}
+
+// Checkpoint Gate
+const gateGroup = new THREE.Group();
+const gateMat = new THREE.MeshStandardMaterial({ color: 0x00ff7f, emissive: 0x00ff7f, emissiveIntensity: 1.4, transparent: true, opacity: 0.75 });
+const gateRing = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.35, 12, 32), gateMat);
+gateRing.position.y = 4.2;
+gateGroup.add(gateRing);
+const beaconGeo = new THREE.CylinderGeometry(0.18, 0.18, 55, 8);
+const beaconMat = new THREE.MeshBasicMaterial({ color: 0x00ff7f, transparent: true, opacity: 0.22 });
+const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+beacon.position.y = 27.5;
+gateGroup.add(beacon);
+scene.add(gateGroup);
+
+function placeNextGate() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 45 + Math.random() * 80;
+  const gx = Math.max(-160, Math.min(160, Math.cos(angle) * dist));
+  const gz = Math.max(-160, Math.min(160, Math.sin(angle) * dist));
+  gateGroup.position.set(gx, getTerrainHeight(gx, gz), gz);
+  gateGroup.rotation.y = Math.random() * Math.PI;
+}
+placeNextGate();
+
+// ==========================================
+// 4. FULL 7-SYSTEM 3D DUNE BUGGY MODEL
+// ==========================================
+const matTube = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.35, metalness: 0.65 });
+const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x22262d, roughness: 0.5, metalness: 0.8 });
+const matAlum = new THREE.MeshStandardMaterial({ color: 0xb8c2cc, roughness: 0.28, metalness: 0.88 });
+const matRubber = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92, metalness: 0.05 });
+const matRim = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.3, metalness: 0.85 });
+const matSeat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.8 });
+const matNeon = new THREE.MeshStandardMaterial({ color: 0x00ff7f, emissive: 0x00ff7f, emissiveIntensity: 1.5 });
+const matBrakeLight = new THREE.MeshStandardMaterial({ color: 0xff2244, emissive: 0xaa0022, emissiveIntensity: 0.6 });
+const matHeadlight = new THREE.MeshStandardMaterial({ color: 0xe6ffff, emissive: 0xccf4ff, emissiveIntensity: 2.0 });
+const matSpring = new THREE.MeshStandardMaterial({ color: 0x00e5ff, roughness: 0.25, metalness: 0.7 });
+
+const buggyRoot = new THREE.Group();
+scene.add(buggyRoot);
+const chassisGroup = new THREE.Group();
+buggyRoot.add(chassisGroup);
+
+function addTube(parent, p1, p2, radius = 0.045, mat = matTube) {
+  const v1 = new THREE.Vector3(...p1);
+  const v2 = new THREE.Vector3(...p2);
+  const dist = v1.distanceTo(v2);
+  const geo = new THREE.CylinderGeometry(radius, radius, dist, 10);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(v1).add(v2).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// --- System 1: Frame, Skid Plate & Roll Cage ---
+const floorPan = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 2.5), matAlum);
+floorPan.position.set(0, 0.0, 0.1);
+floorPan.castShadow = true;
+chassisGroup.add(floorPan);
+
+// Nose Skid Plate
+const skid = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.85), matAlum);
+skid.position.set(0, 0.18, 1.48);
+skid.rotation.x = -0.45;
+chassisGroup.add(skid);
+
+// Fiberglass Hood Panel
+const hood = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.9), matDarkSteel);
+hood.position.set(0, 0.56, 1.08);
+hood.rotation.x = 0.26;
+hood.castShadow = true;
+chassisGroup.add(hood);
+
+// Side Panels
+[-0.59, 0.59].forEach(sx => {
+  const side = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 1.4), matDarkSteel);
+  side.position.set(sx, 0.26, 0.12);
+  chassisGroup.add(side);
+});
+
+// Roll Cage Tubing
+[-0.55, 0.55].forEach(x => {
+  addTube(chassisGroup, [x, 0.04, -1.25], [x, 0.04, 1.35], 0.045); // Bottom rails
+  addTube(chassisGroup, [x, 0.04, 1.35], [x * 0.72, 0.52, 1.48], 0.04); // Nose
+  addTube(chassisGroup, [x * 0.72, 0.52, 1.48], [x * 0.72, 0.64, 0.72], 0.04); // Hood edge
+  addTube(chassisGroup, [x * 0.72, 0.64, 0.72], [x * 0.75, 1.28, 0.18], 0.045); // A-pillar
+  addTube(chassisGroup, [x * 0.75, 1.28, 0.18], [x * 0.75, 1.30, -0.58], 0.045); // Roof rail
+  addTube(chassisGroup, [x * 0.75, 1.30, -0.58], [x * 0.85, 0.04, -0.78], 0.045); // B-pillar
+  addTube(chassisGroup, [x * 0.75, 1.30, -0.58], [x * 0.78, 0.42, -1.62], 0.042); // Rear down bar
+  addTube(chassisGroup, [x, 0.04, -1.25], [x * 0.78, 0.42, -1.62], 0.042); // Rear frame
+  addTube(chassisGroup, [x, 0.42, -0.68], [x, 0.42, 0.72], 0.036); // Door bar
+});
+// Crossbars
+addTube(chassisGroup, [-0.41, 1.28, 0.18], [0.41, 1.28, 0.18], 0.042);
+addTube(chassisGroup, [-0.41, 1.30, -0.58], [0.41, 1.30, -0.58], 0.042);
+addTube(chassisGroup, [-0.43, 0.42, -1.62], [0.43, 0.42, -1.62], 0.045);
+addTube(chassisGroup, [-0.4, 0.52, 1.48], [0.4, 0.52, 1.48], 0.045);
+addTube(chassisGroup, [-0.43, 1.28, -0.58], [0.43, 0.42, -1.62], 0.03); // Diagonal brace
+
+// --- System 2: Rear-Mounted Flat-4 Engine & Fuel System ---
+const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.56), matAlum);
+engineBlock.position.set(0, 0.28, -1.18);
+engineBlock.castShadow = true;
+chassisGroup.add(engineBlock);
+
+// Fan Shroud
+const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 16), matDarkSteel);
+shroud.rotation.x = Math.PI / 2;
+shroud.position.set(0, 0.58, -1.15);
+chassisGroup.add(shroud);
+
+// Twin Carburetor Stacks
+[-0.28, 0.28].forEach(cx => {
+  const carb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.22, 12), matAlum);
+  carb.position.set(cx, 0.58, -1.18);
+  chassisGroup.add(carb);
+  const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), matTube);
+  filter.position.set(cx, 0.72, -1.18);
+  chassisGroup.add(filter);
+});
+
+// High-Clearance Stinger Exhaust
+addTube(chassisGroup, [-0.22, 0.16, -1.42], [0, 0.76, -1.78], 0.035, matDarkSteel);
+addTube(chassisGroup, [0.22, 0.16, -1.42], [0, 0.76, -1.78], 0.035, matDarkSteel);
+addTube(chassisGroup, [0, 0.76, -1.78], [0, 0.92, -1.96], 0.055, matAlum);
+
+// Aluminum Fuel Tank
+const fuelTank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.72, 16), matAlum);
+fuelTank.rotation.z = Math.PI / 2;
+fuelTank.position.set(0, 0.68, -0.78);
+chassisGroup.add(fuelTank);
+
+// --- System 3: Transaxle ---
+const transaxle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.42), matDarkSteel);
+transaxle.position.set(0, 0.18, -0.82);
+chassisGroup.add(transaxle);
+
+// --- System 7: Cockpit, Seats, Steering Wheel & Lights ---
+[-0.27, 0.27].forEach(sx => {
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.46), matSeat);
+  cushion.position.set(sx, 0.14, -0.1);
+  chassisGroup.add(cushion);
+  const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.58, 0.1), matSeat);
+  backrest.position.set(sx, 0.44, -0.34);
+  backrest.rotation.x = -0.22;
+  chassisGroup.add(backrest);
+  // Harness shoulder straps
+  addTube(chassisGroup, [sx - 0.1, 0.68, -0.3], [sx - 0.12, 0.22, -0.05], 0.018, matNeon);
+  addTube(chassisGroup, [sx + 0.1, 0.68, -0.3], [sx + 0.12, 0.22, -0.05], 0.018, matNeon);
+});
+
+// Steering Column & Wheel
+const steeringWheelGroup = new THREE.Group();
+steeringWheelGroup.position.set(-0.27, 0.62, 0.48);
+steeringWheelGroup.rotation.x = -0.35;
+chassisGroup.add(steeringWheelGroup);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 24), matRubber);
+steeringWheelGroup.add(rim);
+const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.02), matAlum);
+steeringWheelGroup.add(spoke);
+const topMarker = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.03), matNeon);
+topMarker.position.set(0, 0.15, 0);
+steeringWheelGroup.add(topMarker);
+
+// Roof LED Light Bar
+const lightBarHousing = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.08), matDarkSteel);
+lightBarHousing.position.set(0, 1.35, 0.18);
+chassisGroup.add(lightBarHousing);
+const lightBarLens = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.02), matHeadlight);
+lightBarLens.position.set(0, 1.35, 0.225);
+chassisGroup.add(lightBarLens);
+
+// Rear Brake Lights
+[-0.36, 0.36].forEach(lx => {
+  const bLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.04), matBrakeLight);
+  bLight.position.set(lx, 0.44, -1.64);
+  chassisGroup.add(bLight);
+});
+
+// --- System 4 & 6: 4-Wheel Independent Suspension, Shocks, Arms & Wheels ---
+function createWheelMesh(radius, width, isRear) {
+  const group = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 24), matRubber);
+  tire.rotation.z = Math.PI / 2;
+  tire.castShadow = true;
+  group.add(tire);
+
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.02, 16), matRim);
+  hub.rotation.z = Math.PI / 2;
+  group.add(hub);
+
+  // Neon beadlock ring
+  const bead = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.54, 0.022, 8, 20), matNeon);
+  bead.rotation.y = Math.PI / 2;
+  bead.position.x = (width * 0.52);
+  group.add(bead);
+  const beadIn = bead.clone();
+  beadIn.position.x = -(width * 0.52);
+  group.add(beadIn);
+
+  if (isRear) {
+    // Sand Paddle scoops
+    const paddleCount = 10;
+    for (let i = 0; i < paddleCount; i++) {
+      const a = (i / paddleCount) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.08, 0.03), matRubber);
+      p.position.set(0, Math.sin(a) * (radius + 0.02), Math.cos(a) * (radius + 0.02));
+      p.rotation.x = -a;
+      group.add(p);
+    }
+  } else {
+    // Front sand steering rib
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.01, 0.035, 8, 24), matRubber);
+    rib.rotation.y = Math.PI / 2;
+    group.add(rib);
+  }
+  return group;
+}
+
+const WHEEL_SPECS = [
+  { id: 'fl', x: -1.04, z: 1.18, r: 0.42, w: 0.28, isFront: true, shockTop: [-0.56, 0.72, 1.12], armBase: [-0.46, 0.14, 0.78] },
+  { id: 'fr', x:  1.04, z: 1.18, r: 0.42, w: 0.28, isFront: true, shockTop: [ 0.56, 0.72, 1.12], armBase: [ 0.46, 0.14, 0.78] },
+  { id: 'rl', x: -1.14, z: -1.08, r: 0.54, w: 0.44, isFront: false, shockTop: [-0.58, 0.92, -1.02], armBase: [-0.36, 0.16, -0.78] },
+  { id: 'rr', x:  1.14, z: -1.08, r: 0.54, w: 0.44, isFront: false, shockTop: [ 0.58, 0.92, -1.02], armBase: [ 0.36, 0.16, -0.78] }
+];
+
+const wheels = WHEEL_SPECS.map(spec => {
+  const steerPivot = new THREE.Group();
+  chassisGroup.add(steerPivot);
+  const wheelMesh = createWheelMesh(spec.r, spec.w, !spec.isFront);
+  steerPivot.add(wheelMesh);
+
+  // Dynamic Suspension Arm
+  const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1, 8), matDarkSteel);
+  chassisGroup.add(armMesh);
+
+  // Dynamic Coil-Over Shock
+  const shockMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 1, 10), matSpring);
+  chassisGroup.add(shockMesh);
+
+  return {
+    ...spec,
+    steerPivot,
+    wheelMesh,
+    armMesh,
+    shockMesh,
+    restLength: 0.58,
+    compression: 0.0,
+    worldOffsetY: 0
+  };
+});
+
+// Sand Rooster-Tail Particle System
+const PARTICLE_COUNT = 240;
+const pGeo = new THREE.BufferGeometry();
+const pPositions = new Float32Array(PARTICLE_COUNT * 3);
+const pVel = Array.from({ length: PARTICLE_COUNT }, () => new THREE.Vector3());
+const pLife = new Float32Array(PARTICLE_COUNT);
+for (let i = 0; i < PARTICLE_COUNT; i++) { pPositions[i*3+1] = -999; pLife[i] = 0; }
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+const pMat = new THREE.PointsMaterial({ color: 0xe6b87d, size: 0.55, transparent: true, opacity: 0.72, depthWrite: false });
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+let pIdx = 0;
+
+function spawnSand(pos, vel) {
+  pPositions[pIdx*3] = pos.x;
+  pPositions[pIdx*3+1] = pos.y;
+  pPositions[pIdx*3+2] = pos.z;
+  pVel[pIdx].copy(vel);
+  pLife[pIdx] = 0.65 + Math.random() * 0.45;
+  pIdx = (pIdx + 1) % PARTICLE_COUNT;
+}
+
+// ==========================================
+// 5. PROCEDURAL FLAT-4 AUDIO ENGINE
+// ==========================================
+let audioCtx = null, osc1 = null, osc2 = null, gainNode = null, audioEnabled = false;
+function initAudio() {
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  osc1 = audioCtx.createOscillator();
+  osc2 = audioCtx.createOscillator();
+  const filter = audioCtx.createBiquadFilter();
+  gainNode = audioCtx.createGain();
+
+  osc1.type = 'sawtooth';
+  osc2.type = 'triangle';
+  filter.type = 'lowpass';
+  filter.frequency.value = 340;
+  gainNode.gain.value = 0.0;
+
+  osc1.connect(filter); osc2.connect(filter);
+  filter.connect(gainNode); gainNode.connect(audioCtx.destination);
+  osc1.start(); osc2.start();
+}
+
+function updateAudio(rpmNorm) {
+  if (!audioEnabled || !audioCtx || !gainNode) return;
+  const baseFreq = 38 + rpmNorm * 115;
+  osc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.04);
+  osc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.04);
+  gainNode.gain.setTargetAtTime(0.055 + rpmNorm * 0.06, audioCtx.currentTime, 0.05);
+}
+
+// ==========================================
+// 6. INPUTS (Keyboard + Touch)
+// ==========================================
+const input = { gas: 0, brake: 0, left: 0, right: 0 };
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = 1;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = 1;
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = 1;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = 1;
+  if (e.code === 'KeyC') cycleCamera();
+  if (e.code === 'KeyR') resetBuggy();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') input.gas = 0;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = 0;
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = 0;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = 0;
+});
+
+function bindTouch(id, key) {
+  const el = document.getElementById(id);
+  const start = e => { e.preventDefault(); input[key] = 1; el.classList.add('pressed'); };
+  const end = e => { e.preventDefault(); input[key] = 0; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
+}
+bindTouch('btn-gas', 'gas');
+bindTouch('btn-brake', 'brake');
+bindTouch('btn-left', 'left');
+bindTouch('btn-right', 'right');
+
+// Camera Modes
+let camMode = 0; // 0: Chase, 1: Cockpit, 2: Orbit
+const camNames = ['Chase', 'Cockpit', 'Orbit'];
+const camBtn = document.getElementById('cam-btn');
+function cycleCamera() {
+  camMode = (camMode + 1) % 3;
+  camBtn.textContent = `Cam: ${camNames[camMode]}`;
+}
+camBtn.addEventListener('click', cycleCamera);
+
+const audioBtn = document.getElementById('audio-btn');
+audioBtn.addEventListener('click', () => {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  audioEnabled = !audioEnabled;
+  audioBtn.textContent = audioEnabled ? 'Audio: On' : 'Audio: Off';
+  audioBtn.classList.toggle('active', audioEnabled);
+  if (!audioEnabled && gainNode) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+});
+
+// ==========================================
+// 7. VEHICLE PHYSICS & STATE
+// ==========================================
+const state = {
+  pos: new THREE.Vector3(0, getTerrainHeight(0, 0) + 1.5, 0),
+  vel: new THREE.Vector3(),
+  yaw: 0,
+  steer: 0,
+  pitch: 0,
+  roll: 0,
+  pitchVel: 0,
+  rollVel: 0,
+  wheelSpin: 0,
+  gates: 0,
+  elapsed: 0,
+  airHeight: 0,
+  started: false
+};
+
+function resetBuggy() {
+  state.pos.set(0, getTerrainHeight(0, 0) + 1.6, 0);
+  state.vel.set(0, 0, 0);
+  state.yaw = 0; state.steer = 0; state.pitch = 0; state.roll = 0;
+  state.pitchVel = 0; state.rollVel = 0;
+}
+document.getElementById('reset-btn').addEventListener('click', resetBuggy);
+
+document.getElementById('play-btn').addEventListener('click', () => {
+  state.started = true;
+  document.getElementById('start-overlay').style.display = 'none';
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  audioEnabled = true;
+  audioBtn.textContent = 'Audio: On';
+  audioBtn.classList.add('active');
+});
+
+const tmpV1 = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
+const tmpN = new THREE.Vector3();
+const clock = new THREE.Clock();
+
+function updatePhysics(dt) {
+  if (!state.started) return;
+  state.elapsed += dt;
+
+  const forward = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
+  const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+  const speedFwd = state.vel.dot(forward);
+  const speedLat = state.vel.dot(right);
+  const speedAbs = Math.abs(speedFwd);
+
+  // Steering input smoothing
+  const steerTarget = (input.left - input.right) * (0.48 / (1 + speedAbs * 0.028));
+  state.steer += (steerTarget - state.steer) * Math.min(1, dt * 8.5);
+  steeringWheelGroup.rotation.z = -state.steer * 2.2;
+
+  // Ground normal under chassis
+  const groundY = getTerrainHeight(state.pos.x, state.pos.z);
+  getTerrainNormal(state.pos.x, state.pos.z, tmpN);
+
+  // Check each wheel height for live spring-damper compression
+  let groundedCount = 0;
+  let targetPitch = 0, targetRoll = 0;
+  wheels.forEach(w => {
+    const wx = state.pos.x + right.x * w.x + forward.x * w.z;
+    const wz = state.pos.z + right.z * w.x + forward.z * w.z;
+    const wgY = getTerrainHeight(wx, wz);
+    const wheelCenterRest = state.pos.y - 0.15;
+    const distToGround = wheelCenterRest - wgY;
+    const comp = Math.max(0, Math.min(1, 1 - (distToGround - w.r) / w.restLength));
+    w.compression += (comp - w.compression) * Math.min(1, dt * 16);
+    if (distToGround <= w.r + w.restLength) groundedCount++;
+
+    // Local Y offset for visual wheel
+    w.localY = -w.restLength + w.compression * w.restLength + 0.18;
+
+    // Accumulate body tilt from terrain
+    targetPitch += (w.z > 0 ? -1 : 1) * (wgY - groundY) * 0.18;
+    targetRoll  += (w.x > 0 ? 1 : -1) * (wgY - groundY) * 0.24;
+  });
+
+  // Weight transfer on accel / brake / turn
+  const accelInput = input.gas - input.brake;
+  targetPitch += accelInput * 0.055;
+  targetRoll += state.steer * speedFwd * 0.008;
+
+  // Vertical spring suspension force
+  const rideHeight = 1.05;
+  const heightError = (groundY + rideHeight) - state.pos.y;
+  if (heightError > -0.35) {
+    state.vel.y += (heightError * 36.0 - state.vel.y * 6.8) * dt;
+  } else {
+    state.vel.y -= 24.0 * dt; // Gravity when airborne
+  }
+
+  // Forward acceleration & braking
+  if (groundedCount > 0) {
+    const engineForce = input.gas * 30.0 - input.brake * (speedFwd > 1 ? 38.0 : 18.0);
+    state.vel.addScaledVector(forward, engineForce * dt);
+    // Lateral sand grip
+    state.vel.addScaledVector(right, -speedLat * Math.min(1, dt * 5.2));
+    // Sand rolling resistance
+    state.vel.multiplyScalar(1 - dt * 0.55);
+    // Slope gravity influence
+    state.vel.x += tmpN.x * 16.0 * dt;
+    state.vel.z += tmpN.z * 16.0 * dt;
+
+    // Turn rate
+    const turnDir = speedFwd >= -0.5 ? 1 : -1;
+    const turnAmount = state.steer * Math.min(1, speedAbs / 4.5) * 2.4 * turnDir;
+    state.yaw += turnAmount * dt;
+  }
+
+  // Clamp world bounds
+  state.pos.addScaledVector(state.vel, dt);
+  state.pos.x = Math.max(-190, Math.min(190, state.pos.x));
+  state.pos.z = Math.max(-190, Math.min(190, state.pos.z));
+
+  // Prevent falling through terrain
+  const minFloor = getTerrainHeight(state.pos.x, state.pos.z) + 0.55;
+  if (state.pos.y < minFloor) {
+    state.pos.y = minFloor;
+    if (state.vel.y < 0) state.vel.y = 0;
+  }
+
+  // Smooth spring pitch & roll
+  state.pitchVel += ((targetPitch - state.pitch) * 26 - state.pitchVel * 6) * dt;
+  state.rollVel  += ((targetRoll  - state.roll)  * 28 - state.rollVel  * 6) * dt;
+  state.pitch += state.pitchVel * dt;
+  state.roll  += state.rollVel  * dt;
+
+  // Apply transform to buggy
+  buggyRoot.position.copy(state.pos);
+  buggyRoot.rotation.order = 'YXZ';
+  buggyRoot.rotation.y = state.yaw;
+  buggyRoot.rotation.x = state.pitch;
+  buggyRoot.rotation.z = state.roll;
+
+  // Spin wheels & animate trailing arms + coil-over shocks
+  state.wheelSpin += speedFwd * dt * 2.1;
+  wheels.forEach(w => {
+    w.steerPivot.position.set(w.x, w.localY, w.z);
+    w.steerPivot.rotation.y = w.isFront ? state.steer : 0;
+    w.wheelMesh.rotation.x = state.wheelSpin;
+
+    // Articulating trailing arm
+    tmpV1.set(...w.armBase);
+    tmpV2.set(w.x * 0.86, w.localY, w.z);
+    const armLen = tmpV1.distanceTo(tmpV2);
+    w.armMesh.scale.set(1, armLen, 1);
+    w.armMesh.position.copy(tmpV1).add(tmpV2).multiplyScalar(0.5);
+    w.armMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmpV2.clone().sub(tmpV1).normalize());
+
+    // Articulating coil-over shock
+    tmpV1.set(...w.shockTop);
+    tmpV2.set(w.x * 0.88, w.localY + 0.08, w.z);
+    const shockLen = tmpV1.distanceTo(tmpV2);
+    w.shockMesh.scale.set(1, shockLen, 1);
+    w.shockMesh.position.copy(tmpV1).add(tmpV2).multiplyScalar(0.5);
+    w.shockMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmpV2.clone().sub(tmpV1).normalize());
+
+    // Spawn rear paddle sand rooster-tail
+    if (!w.isFront && groundedCount > 0 && speedAbs > 3.5 && Math.random() < 0.75) {
+      const wp = new THREE.Vector3();
+      w.wheelMesh.getWorldPosition(wp);
+      wp.y -= w.r * 0.75;
+      spawnSand(wp, new THREE.Vector3(
+        -forward.x * (4 + speedAbs * 0.35) + (Math.random() - 0.5) * 2.5,
+        2.0 + Math.random() * 2.5,
+        -forward.z * (4 + speedAbs * 0.35) + (Math.random() - 0.5) * 2.5
+      ));
+    }
+  });
+
+  // Update brake lights
+  matBrakeLight.emissiveIntensity = input.brake ? 2.6 : 0.4;
+
+  // Update sand particles
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    if (pLife[i] > 0) {
+      pLife[i] -= dt;
+      pVel[i].y -= 9.8 * dt;
+      pPositions[i*3]   += pVel[i].x * dt;
+      pPositions[i*3+1] += pVel[i].y * dt;
+      pPositions[i*3+2] += pVel[i].z * dt;
+      if (pLife[i] <= 0) pPositions[i*3+1] = -999;
+    }
+  }
+  pGeo.attributes.position.needsUpdate = true;
+
+  // Checkpoint Gate check
+  gateRing.rotation.z += dt * 1.1;
+  if (state.pos.distanceTo(gateGroup.position) < 8.5) {
+    state.gates++;
+    placeNextGate();
+  }
+
+  // Sun shadow follows buggy
+  sunLight.position.set(state.pos.x + 55, state.pos.y + 60, state.pos.z - 45);
+  sunLight.target.position.copy(state.pos);
+
+  // Air height
+  state.airHeight = Math.max(0, state.pos.y - (groundY + rideHeight));
+
+  // Telemetry & UI updates
+  const kmh = Math.round(speedAbs * 3.6);
+  const gear = speedFwd < -0.5 ? 'R' : Math.min(4, Math.floor(kmh / 26) + 1);
+  const rpmNorm = Math.min(1, ((kmh % 26) / 26) * 0.72 + (input.gas * 0.28));
+  updateAudio(rpmNorm);
+
+  document.getElementById('speed-val').textContent = kmh;
+  document.getElementById('gear-val').textContent = gear;
+  document.getElementById('rpm-txt').textContent = `${Math.round(1050 + rpmNorm * 5450)} RPM`;
+  document.getElementById('rpm-fill').style.width = `${Math.round(15 + rpmNorm * 85)}%`;
+  document.getElementById('gate-val').textContent = state.gates;
+  document.getElementById('air-val').textContent = `${state.airHeight.toFixed(1)}m`;
+
+  const mins = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
+  const secs = String(Math.floor(state.elapsed % 60)).padStart(2, '0');
+  document.getElementById('time-val').textContent = `${mins}:${secs}`;
+
+  wheels.forEach(w => {
+    const pct = Math.round(w.compression * 100);
+    document.getElementById(`${w.id}-txt`).textContent = `${pct}%`;
+    const bar = document.getElementById(`${w.id}-bar`);
+    bar.style.width = `${pct}%`;
+    bar.style.background = pct > 80 ? '#ff3355' : pct > 55 ? '#ff9f1c' : '#00ff7f';
+  });
+
+  // Camera follow
+  if (camMode === 0) {
+    // Dynamic Chase Cam
+    const zoomBack = 7.4 + Math.min(4.0, speedAbs * 0.08);
+    const desired = new THREE.Vector3(
+      state.pos.x - forward.x * zoomBack,
+      Math.max(getTerrainHeight(state.pos.x - forward.x * zoomBack, state.pos.z - forward.z * zoomBack) + 1.5, state.pos.y + 3.4),
+      state.pos.z - forward.z * zoomBack
+    );
+    camera.position.lerp(desired, Math.min(1, dt * 6.5));
+    camera.lookAt(state.pos.x + forward.x * 2.5, state.pos.y + 0.9, state.pos.z + forward.z * 2.5);
+    camera.fov += (Math.min(82, 65 + speedAbs * 0.45) - camera.fov) * dt * 4;
+    camera.updateProjectionMatrix();
+  } else if (camMode === 1) {
+    // Cockpit FPV Cam
+    const fpv = new THREE.Vector3(-0.27, 1.05, 0.02);
+    chassisGroup.localToWorld(fpv);
+    camera.position.copy(fpv);
+    const look = new THREE.Vector3(0, 0.85, 8.0);
+    chassisGroup.localToWorld(look);
+    camera.lookAt(look);
+  } else {
+    // Orbit / Showcase Cam
+    const t = state.elapsed * 0.45;
+    camera.position.set(state.pos.x + Math.cos(t) * 8.2, state.pos.y + 3.2, state.pos.z + Math.sin(t) * 8.2);
+    camera.lookAt(state.pos.x, state.pos.y + 0.6, state.pos.z);
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.04, clock.getDelta());
+  updatePhysics(dt);
+  renderer.render(scene, camera);
+}
+
+// Initial framing behind buggy
+camera.position.set(0, 4.5, -8.5);
+camera.lookAt(0, 1.0, 2.0);
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
